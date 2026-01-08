@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>野球ナビ - すべての野球人に、最高のフィールドを</title>
+    <meta name="description" content="野球場検索プラットフォーム「野球ナビ」。エリア、設備条件で野球場を簡単検索。ポジティブな野球コミュニティ。">
+    
+    <!-- Fonts: Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Icons: FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Framework: Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            navy: '#1a2332',
+                            light: '#2c3e50',
+                            red: '#c62828',
+                            redHover: '#b71c1c',
+                            turf: '#1b5e20',
+                            turfLight: '#388e3c',
+                            grass: '#4caf50'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans JP"', 'sans-serif'],
+                    },
+                    backgroundImage: {
+                        'hero-pattern': "linear-gradient(to bottom, rgba(26, 35, 50, 0.7), rgba(27, 94, 32, 0.8)), url('https://images.unsplash.com/photo-1508344928928-7165b67de128?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80')",
+                        'turf-gradient': "linear-gradient(135deg, #1b5e20 0%, #2e7d32 50%, #4caf50 100%)",
+                        'soft-turf': "linear-gradient(to bottom, #f9fafb, #e8f5e9)",
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            color: #1a2332;
+            overflow-x: hidden;
+        }
+
+        .fade-in-up {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+        
+        .fade-in-up.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .custom-checkbox input:checked + div {
+            background-color: #c62828;
+            border-color: #c62828;
+            transform: scale(1.1);
+        }
+        .custom-checkbox div {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .stadium-card {
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+        }
+        .stadium-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        .map-badge {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(4px);
+        }
+
+        /* 芝生の縞模様を再現するオーバーレイ */
+        .turf-stripe {
+            background: repeating-linear-gradient(
+                90deg,
+                rgba(255, 255, 255, 0.03),
+                rgba(255, 255, 255, 0.03) 50px,
+                rgba(0, 0, 0, 0.03) 50px,
+                rgba(0, 0, 0, 0.03) 100px
+            );
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+    <!-- ヘッダー -->
+    <header class="fixed w-full z-50 bg-brand-navy/95 backdrop-blur-sm text-white shadow-lg transition-all duration-300" id="header">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <a href="#" class="flex items-center gap-3 group">
+                <!-- 新しい野球アイコン: バットとボール -->
+                <div class="relative w-12 h-12 flex items-center justify-center bg-white rounded-xl text-brand-navy group-hover:scale-110 transition-transform duration-300 shadow-inner overflow-hidden">
+                    <div class="absolute inset-0 bg-brand-turf/10"></div>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8 relative z-10 text-brand-navy">
+                        <!-- ボール -->
+                        <circle cx="12" cy="12" r="9" fill="white" />
+                        <path d="M5.64 5.64a9 9 0 0 0 12.72 12.72" stroke="#c62828" stroke-dasharray="2 2" />
+                        <path d="M18.36 5.64a9 9 0 0 1-12.72 12.72" stroke="#c62828" stroke-dasharray="2 2" />
+                        <!-- 交差するバット -->
+                        <line x1="2" y1="22" x2="22" y2="2" stroke-width="2.5" stroke="#5d4037" />
+                    </svg>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-xl font-black tracking-tighter leading-none">野球ナビ</span>
+                    <span class="text-[10px] text-brand-grass font-bold tracking-widest uppercase">Field Master</span>
+                </div>
+            </a>
+
+            <nav class="hidden md:flex space-x-8 items-center font-medium">
+                <a href="#search" class="hover:text-brand-grass transition-colors">野球場検索</a>
+                <a href="#features" class="hover:text-brand-grass transition-colors">特徴</a>
+                <a href="#nearby" class="hover:text-brand-grass transition-colors">周辺施設</a>
+                <a href="#contact" class="px-5 py-2 bg-brand-red hover:bg-brand-redHover rounded-full transition-colors text-sm shadow-md font-bold">お問い合わせ</a>
+            </nav>
+
+            <button class="md:hidden text-white focus:outline-none" id="mobile-menu-btn">
+                <i class="fas fa-bars text-2xl"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- ヒーローセクション (芝生グラデーション背景) -->
+    <section class="relative h-screen min-h-[700px] flex items-center justify-center bg-hero-pattern bg-cover bg-center text-white pt-16 overflow-hidden">
+        <!-- 芝生の質感を出す縞模様オーバーレイ -->
+        <div class="absolute inset-0 turf-stripe opacity-20"></div>
+        
+        <div class="container mx-auto px-4 relative z-10 text-center fade-in-up">
+            <span class="inline-block py-1 px-4 border border-brand-grass/50 rounded-full text-sm mb-6 bg-brand-turf/40 backdrop-blur-md text-brand-grass font-bold">
+                <i class="fas fa-seedling mr-2"></i>最高の芝生、最高の環境。
+            </span>
+            <h1 class="text-5xl md:text-7xl font-black mb-8 leading-tight drop-shadow-2xl">
+                ダイヤモンドの<br>
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-grass to-white">鼓動を感じろ。</span>
+            </h1>
+            <p class="text-lg md:text-xl mb-12 text-gray-100 max-w-2xl mx-auto leading-relaxed">
+                あなたのチームにぴったりの野球場がここにある。<br>
+                手入れの行き届いた芝生、最高の用品、そして勝利の美酒。
+            </p>
+
+            <!-- 検索ボックス -->
+            <div class="bg-white/95 backdrop-blur-md p-3 rounded-2xl md:rounded-full shadow-2xl max-w-3xl mx-auto flex flex-col md:flex-row items-center gap-2 border border-white/20">
+                <div class="flex-1 w-full md:w-auto px-6 py-2 border-b md:border-b-0 md:border-r border-gray-200 text-left">
+                    <div class="flex items-center text-gray-400 mb-1">
+                        <i class="fas fa-map-marker-alt text-brand-turf mr-2"></i>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">エリア</span>
+                    </div>
+                    <select class="w-full bg-transparent font-bold text-gray-800 focus:outline-none appearance-none cursor-pointer">
+                        <option value="">どこでプレーしますか？</option>
+                        <option value="tokyo">東京</option>
+                        <option value="kanagawa">神奈川</option>
+                        <option value="yamanashi">山梨</option>
+                    </select>
+                </div>
+                <div class="flex-1 w-full md:w-auto px-6 py-2 text-left">
+                    <div class="flex items-center text-gray-400 mb-1">
+                        <i class="fas fa-calendar-alt text-brand-turf mr-2"></i>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">日付</span>
+                    </div>
+                    <input type="date" class="w-full bg-transparent font-bold text-gray-800 focus:outline-none cursor-pointer">
+                </div>
+                <button onclick="document.getElementById('search').scrollIntoView()" class="w-full md:w-auto bg-brand-turf hover:bg-brand-turfLight text-white rounded-full px-12 py-5 font-bold transition-all shadow-lg flex items-center justify-center gap-3 group whitespace-nowrap">
+                    プレイボール
+                    <i class="fas fa-baseball-ball group-hover:rotate-180 transition-transform duration-500"></i>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 検索・結果セクション -->
+    <section id="search" class="py-24 bg-soft-turf">
+        <div class="container mx-auto px-4">
+            <div class="text-center mb-16 fade-in-up">
+                <h2 class="text-4xl font-black text-brand-navy mb-4 flex items-center justify-center gap-3">
+                    <span class="w-12 h-1 bg-brand-turf rounded-full"></span>
+                    フィールド検索
+                    <span class="w-12 h-1 bg-brand-turf rounded-full"></span>
+                </h2>
+                <p class="text-gray-600">お弁当も用品店も、すべてはこの緑の上に集結する</p>
+            </div>
+
+            <div class="flex flex-col lg:flex-row gap-8 items-start">
+                
+                <!-- 検索サイドバー -->
+                <div class="w-full lg:w-1/4 bg-white p-8 rounded-3xl shadow-xl border border-brand-turf/10 sticky top-24 fade-in-up">
+                    <form id="search-form" onsubmit="event.preventDefault(); applyFilter();">
+                        <div class="mb-8">
+                            <h3 class="font-black text-brand-navy mb-5 flex items-center text-lg">
+                                <i class="fas fa-list-ul text-brand-turf mr-3"></i>カテゴリー
+                            </h3>
+                            <div class="grid grid-cols-1 gap-3">
+                                <label class="flex items-center p-4 rounded-2xl border-2 border-gray-50 hover:border-brand-turf/30 cursor-pointer transition-all has-[:checked]:border-brand-turf has-[:checked]:bg-brand-turf/5 group">
+                                    <input type="checkbox" name="category" value="野球場" class="hidden" checked>
+                                    <div class="w-10 h-10 rounded-full bg-gray-100 group-has-[:checked]:bg-brand-turf group-has-[:checked]:text-white flex items-center justify-center mr-3 transition-colors">
+                                        <i class="fas fa-baseball-ball"></i>
+                                    </div>
+                                    <span class="font-bold text-gray-700 group-has-[:checked]:text-brand-turf">野球場</span>
+                                </label>
+                                <label class="flex items-center p-4 rounded-2xl border-2 border-gray-50 hover:border-brand-turf/30 cursor-pointer transition-all has-[:checked]:border-brand-turf has-[:checked]:bg-brand-turf/5 group">
+                                    <input type="checkbox" name="category" value="お弁当" class="hidden">
+                                    <div class="w-10 h-10 rounded-full bg-gray-100 group-has-[:checked]:bg-brand-turf group-has-[:checked]:text-white flex items-center justify-center mr-3 transition-colors">
+                                        <i class="fas fa-utensils"></i>
+                                    </div>
+                                    <span class="font-bold text-gray-700 group-has-[:checked]:text-brand-turf">お弁当</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-8">
+                            <h3 class="font-black text-brand-navy mb-4 flex items-center text-sm uppercase tracking-widest">
+                                <i class="fas fa-check-circle text-brand-turf mr-3"></i>こだわり条件
+                            </h3>
+                            <div class="space-y-4 px-2">
+                                <label class="flex items-center space-x-3 cursor-pointer group">
+                                    <input type="checkbox" id="hardball" class="sr-only peer">
+                                    <div class="w-6 h-6 border-2 border-gray-200 rounded-lg peer-checked:bg-brand-red peer-checked:border-brand-red flex items-center justify-center transition-all">
+                                        <i class="fas fa-check text-white text-[10px] hidden peer-checked:block"></i>
+                                    </div>
+                                    <span class="text-sm font-medium text-gray-600 group-hover:text-brand-navy transition-colors">硬式対応グラウンド</span>
+                                </label>
+                                <label class="flex items-center space-x-3 cursor-pointer group">
+                                    <input type="checkbox" id="nighter" class="sr-only peer">
+                                    <div class="w-6 h-6 border-2 border-gray-200 rounded-lg peer-checked:bg-brand-red peer-checked:border-brand-red flex items-center justify-center transition-all">
+                                        <i class="fas fa-check text-white text-[10px] hidden peer-checked:block"></i>
+                                    </div>
+                                    <span class="text-sm font-medium text-gray-600 group-hover:text-brand-navy transition-colors">ナイター設備あり</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-brand-navy hover:bg-brand-turf text-white font-black py-4 rounded-2xl transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2">
+                            <i class="fas fa-sync-alt"></i>
+                            検索結果を更新
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 検索結果グリッド -->
+                <div class="w-full lg:w-3/4">
+                    <div id="stadium-grid" class="grid md:grid-cols-2 gap-8">
+                        <!-- JSで動的に生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 特徴セクション (芝生グラデーション背景) -->
+    <section id="features" class="py-24 bg-turf-gradient relative overflow-hidden text-white">
+        <div class="absolute inset-0 turf-stripe opacity-10"></div>
+        <div class="container mx-auto px-4 relative z-10">
+            <div class="text-center mb-20 fade-in-up">
+                <span class="text-brand-grass font-black tracking-widest text-sm uppercase bg-white/10 px-4 py-1 rounded-full backdrop-blur-sm">Our Philosophy</span>
+                <h2 class="text-4xl md:text-5xl font-black mt-4 drop-shadow-lg">野球人の「ほしい」を形に</h2>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="group bg-white/10 backdrop-blur-md p-10 rounded-[3rem] border border-white/10 hover:bg-white/20 transition-all fade-in-up">
+                    <div class="w-20 h-20 bg-white text-brand-turf rounded-3xl flex items-center justify-center text-4xl mb-8 transform group-hover:-rotate-6 transition-transform shadow-xl">
+                        <i class="fas fa-map-marked-alt"></i>
+                    </div>
+                    <h3 class="text-2xl font-black mb-4">地図で直感検索</h3>
+                    <p class="text-brand-grass font-medium leading-relaxed">
+                        球場の位置はもちろん、付近のお弁当屋さんもマップ上に表示。移動を最小限に。
+                    </p>
+                </div>
+
+                <div class="group bg-white/10 backdrop-blur-md p-10 rounded-[3rem] border border-white/10 hover:bg-white/20 transition-all fade-in-up" style="transition-delay: 100ms;">
+                    <div class="w-20 h-20 bg-brand-red text-white rounded-3xl flex items-center justify-center text-4xl mb-8 transform group-hover:rotate-6 transition-transform shadow-xl">
+                        <i class="fas fa-database"></i>
+                    </div>
+                    <h3 class="text-2xl font-black mb-4">情報の透明性</h3>
+                    <p class="text-gray-200 font-medium leading-relaxed">
+                        自治体リンクや予約のコツなど、現場が本当に知りたい情報を整理して提供。
+                    </p>
+                </div>
+
+                <div class="group bg-white/10 backdrop-blur-md p-10 rounded-[3rem] border border-white/10 hover:bg-white/20 transition-all fade-in-up" style="transition-delay: 200ms;">
+                    <div class="w-20 h-20 bg-white text-brand-navy rounded-3xl flex items-center justify-center text-4xl mb-8 transform group-hover:-rotate-6 transition-transform shadow-xl">
+                        <i class="fas fa-hands-helping"></i>
+                    </div>
+                    <h3 class="text-2xl font-black mb-4">リスペクトの文化</h3>
+                    <p class="text-brand-grass font-medium leading-relaxed">
+                        批判ではなく応援を。ポジティブなコミュニケーションですべての野球人を守ります。
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 周辺施設 (野球用品店セクション) -->
+    <section id="nearby" class="py-24 bg-white">
+        <div class="container mx-auto px-4 text-center">
+            <h2 class="text-4xl font-black text-brand-navy mb-16 fade-in-up">プレイを支える強力な布陣</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-12">
+                <div class="flex flex-col items-center fade-in-up group">
+                    <div class="w-28 h-28 rounded-[2rem] bg-gray-50 group-hover:bg-brand-turf flex items-center justify-center text-5xl mb-6 transition-all duration-500 shadow-sm group-hover:shadow-brand-turf/30 group-hover:text-white text-brand-turf">
+                        <i class="fas fa-medal"></i>
+                    </div>
+                    <span class="font-black text-2xl text-brand-navy">野球用品店</span>
+                    <p class="text-brand-turf font-bold mt-3 tracking-wide bg-brand-turf/5 px-4 py-1 rounded-full text-sm">最高の用品でプレーしよう</p>
+                </div>
+                
+                <div class="flex flex-col items-center fade-in-up group" style="transition-delay: 100ms;">
+                    <div class="w-28 h-28 rounded-[2rem] bg-gray-50 group-hover:bg-brand-turf flex items-center justify-center text-5xl mb-6 transition-all duration-500 shadow-sm group-hover:shadow-brand-turf/30 group-hover:text-white text-brand-turf">
+                        <i class="fas fa-dumbbell"></i>
+                    </div>
+                    <span class="font-black text-2xl text-brand-navy">練習施設</span>
+                    <p class="text-brand-turf font-bold mt-3 tracking-wide bg-brand-turf/5 px-4 py-1 rounded-full text-sm">24時間営業も検索可能</p>
+                </div>
+                
+                <div class="flex flex-col items-center fade-in-up group" style="transition-delay: 200ms;">
+                    <div class="w-28 h-28 rounded-[2rem] bg-gray-50 group-hover:bg-brand-turf flex items-center justify-center text-5xl mb-6 transition-all duration-500 shadow-sm group-hover:shadow-brand-turf/30 group-hover:text-white text-brand-turf">
+                        <i class="fas fa-shipping-fast"></i>
+                    </div>
+                    <span class="font-black text-2xl text-brand-navy">特製お弁当</span>
+                    <p class="text-brand-turf font-bold mt-3 tracking-wide bg-brand-turf/5 px-4 py-1 rounded-full text-sm">球場までお届け可能</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- フッター -->
+    <footer class="bg-brand-navy text-gray-400 py-16 relative overflow-hidden">
+        <!-- 背景に薄く野球のダイアモンドを配置 -->
+        <div class="absolute right-0 bottom-0 opacity-5 pointer-events-none">
+            <svg width="400" height="400" viewBox="0 0 100 100">
+                <rect x="10" y="10" width="80" height="80" transform="rotate(45 50 50)" stroke="white" stroke-width="2" fill="none" />
+            </svg>
+        </div>
+
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row justify-between items-center border-t border-white/10 pt-12">
+                <div class="flex items-center gap-3 text-white text-2xl font-black mb-6 md:mb-0">
+                    <i class="fas fa-baseball-ball text-brand-red"></i> 野球ナビ
+                </div>
+                <div class="flex space-x-10 text-sm font-bold mb-6 md:mb-0">
+                    <a href="#" class="hover:text-brand-grass transition-colors">利用規約</a>
+                    <a href="#" class="hover:text-brand-grass transition-colors">プライバシー</a>
+                    <a href="#" class="hover:text-brand-grass transition-colors">お問い合わせ</a>
+                </div>
+                <p class="text-xs font-medium tracking-widest">&copy; 2025 野球ナビ All Rights Reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // --- データ定義 ---
+        const items = [
+            {
+                id: 1,
+                category: "野球場",
+                name: "多摩川緑地野球場 A面",
+                area: "東京",
+                image: "https://images.unsplash.com/photo-1531415074984-61e663ba38cb?auto=format&fit=crop&w=800&q=80",
+                tags: ["天然芝", "駐車場あり"],
+                lat: 35.5891, lng: 139.6744,
+                info: "¥1,200/h"
+            },
+            {
+                id: 2,
+                category: "お弁当",
+                name: "パワーミール 駒沢本店",
+                area: "東京",
+                image: "https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=80",
+                tags: ["高タンパク", "配達OK"],
+                lat: 35.6264, lng: 139.6602,
+                info: "1個 ¥800〜"
+            },
+            {
+                id: 3,
+                category: "野球場",
+                name: "横浜ベイサイドスタジアム",
+                area: "神奈川",
+                image: "https://images.unsplash.com/photo-1504639725590-34d0984388bd?auto=format&fit=crop&w=800&q=80",
+                tags: ["人工芝", "ナイター"],
+                lat: 35.4433, lng: 139.6444,
+                info: "¥3,500/h"
+            },
+            {
+                id: 4,
+                category: "お弁当",
+                name: "スタジアム弁当 神奈川店",
+                area: "神奈川",
+                image: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80",
+                tags: ["大量注文", "ドリンク付"],
+                lat: 35.4444, lng: 139.6333,
+                info: "10個以上〜"
+            }
+        ];
+
+        const stadiumGrid = document.getElementById('stadium-grid');
+
+        function createItemCard(item) {
+            const isStadium = item.category === "野球場";
+            const icon = isStadium ? "fa-baseball-ball" : "fa-utensils";
+            const badgeColor = isStadium ? "bg-brand-turf" : "bg-orange-500";
+            
+            const tagsHtml = item.tags.map(tag => 
+                `<span class="text-[10px] font-black py-1 px-2.5 rounded-full bg-gray-50 text-gray-500 border border-gray-100 mr-1.5 mb-1.5">#${tag}</span>`
+            ).join('');
+
+            return `
+            <article class="stadium-card bg-white rounded-[2rem] overflow-hidden shadow-sm border border-gray-100 flex flex-col h-full fade-in-up group">
+                <div class="relative h-52 overflow-hidden">
+                    <img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <div class="absolute top-4 left-4 flex gap-2">
+                        <span class="${badgeColor} text-white text-[10px] font-black px-3 py-1.5 rounded-full shadow-lg flex items-center">
+                            <i class="fas ${icon} mr-1.5"></i>${item.category}
+                        </span>
+                        <span class="bg-white/90 backdrop-blur-sm text-brand-navy text-[10px] font-black px-3 py-1.5 rounded-full shadow-sm">${item.area}</span>
+                    </div>
+                </div>
+                <div class="p-6 flex-grow flex flex-col">
+                    <h3 class="font-black text-brand-navy text-lg mb-3 leading-tight group-hover:text-brand-turf transition-colors">${item.name}</h3>
+                    <div class="flex flex-wrap mb-6">${tagsHtml}</div>
+                    <div class="mt-auto pt-5 border-t border-gray-50 flex items-center justify-between">
+                        <span class="text-sm font-black text-brand-turf">${item.info}</span>
+                        <div class="flex gap-2">
+                            <button onclick="window.open('https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}')" class="w-10 h-10 rounded-xl bg-gray-50 text-brand-navy flex items-center justify-center hover:bg-brand-turf hover:text-white transition-all shadow-sm group/btn" title="地図で表示">
+                                <i class="fas fa-map-marker-alt text-sm group-hover/btn:animate-bounce"></i>
+                            </button>
+                            <button class="px-6 py-2 rounded-xl bg-brand-navy text-white text-xs font-black hover:bg-brand-red transition-all shadow-md">
+                                詳細を見る
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </article>
+            `;
+        }
+
+        function renderItems(data) {
+            stadiumGrid.innerHTML = data.map(item => createItemCard(item)).join('');
+            setTimeout(() => {
+                document.querySelectorAll('#stadium-grid .fade-in-up').forEach(el => el.classList.add('visible'));
+            }, 50);
+        }
+
+        function applyFilter() {
+            stadiumGrid.style.opacity = '0.3';
+            setTimeout(() => {
+                const shuffled = [...items].sort(() => 0.5 - Math.random());
+                renderItems(shuffled);
+                stadiumGrid.style.opacity = '1';
+            }, 300);
+        }
+
+        // 初期化
+        document.addEventListener('DOMContentLoaded', () => {
+            renderItems(items);
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) entry.target.classList.add('visible');
+                });
+            }, { threshold: 0.1 });
+            document.querySelectorAll('.fade-in-up').forEach(el => observer.observe(el));
+        });
+
+        // モバイルメニュー
+        document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+            document.getElementById('mobile-menu').classList.toggle('hidden');
+        });
+    </script>
+</body>
+</html>
